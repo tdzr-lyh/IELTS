@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -32,10 +33,26 @@ def verify_recording_audio() -> int:
     if data.get("bitrate") != 64000 or data.get("channels") != 1:
         raise ValueError("Unexpected recording format")
     entries = data["clips"]
-    if set(entries) != {track["id"] for track in tracks()}:
+    library = {track["id"]: track for track in tracks()}
+    if set(entries) != set(library):
         raise ValueError("Recording manifest does not match the library")
-    for track in tracks():
+    canonical_tracks = {}
+    for track in library.values():
+        if not track.get("duplicateOf"):
+            source_hash = entries[track["id"]]["sourceSha256"]
+            if source_hash in canonical_tracks:
+                raise ValueError(f"Undeclared duplicate recording: {track['id']}")
+            canonical_tracks[source_hash] = track["id"]
+
+    for track in library.values():
         entry = entries[track["id"]]
+        lines = track["answerText"].splitlines()
+        if not lines or any(not re.fullmatch(rf"{number}、\S.*", line) for number, line in enumerate(lines, 1)):
+            raise ValueError(f"Missing, duplicate or out-of-order answers: {track['id']}")
+        duplicate = track.get("duplicateOf")
+        if duplicate and (canonical_tracks.get(entry["sourceSha256"]) != duplicate
+                          or track["answerText"] != library[duplicate]["answerText"]):
+            raise ValueError(f"Duplicate recording has mismatched audio or answers: {track['id']}")
         target = ROOT / entry["url"].removeprefix("./")
         if OUTPUT not in target.resolve().parents:
             raise ValueError(f"Recording outside output directory: {target}")

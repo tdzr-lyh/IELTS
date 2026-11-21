@@ -1299,7 +1299,7 @@
     while (cursor < orderedTracks.length) {
       const track = orderedTracks[cursor];
       cursor += 1;
-      if (!state.completedTracks[track.id]) return track;
+      if (!track.duplicateOf && !state.completedTracks[track.id]) return track;
     }
     return null;
   }
@@ -1360,7 +1360,9 @@
       sceneWords.length,
     )}/${sceneWords.length} · 机经 ${Math.min(state.cursors.jijing, jijingWords.length)}/${
       jijingWords.length
-    } · 听写 ${Math.min(state.cursors.track, orderedTracks.length)}/${orderedTracks.length}`;
+    } · 听写 ${orderedTracks.slice(0, state.cursors.track).filter((track) => !track.duplicateOf).length}/${
+      orderedTracks.filter((track) => !track.duplicateOf).length
+    }`;
     dom.previewClaimButton.disabled = !entries.length;
     dom.previewClaimButton.textContent = selection.recoveredCount ? "续领并接上进度" : "按此方案领取";
   }
@@ -1443,7 +1445,7 @@
     while (cursor < orderedTracks.length) {
       const track = orderedTracks[cursor];
       cursor += 1;
-      if (!state.completedTracks[track.id]) {
+      if (!track.duplicateOf && !state.completedTracks[track.id]) {
         state.cursors.track = cursor;
         return track.id;
       }
@@ -1977,10 +1979,10 @@
     dom.sceneCount.textContent = `${sceneWords.length.toLocaleString("zh-CN")} 词`;
     dom.jijingCount.textContent = `${jijingWords.length.toLocaleString("zh-CN")} 词`;
     dom.track55Count.textContent = `${
-      (library.dictationTracks || []).filter((track) => track.level === "5.5").length
+      orderedTracks.filter((track) => track.level === "5.5" && !track.duplicateOf).length
     } 组`;
     dom.track60Count.textContent = `${
-      (library.dictationTracks || []).filter((track) => track.level === "6.0").length
+      orderedTracks.filter((track) => track.level === "6.0" && !track.duplicateOf).length
     } 组`;
     dom.reviewCount.textContent = `${getReviewIds().length} 词`;
   }
@@ -2090,7 +2092,7 @@
     const level = runtime.bookTab === "dictation55" ? "5.5" : "6.0";
     const tracks = (library.dictationTracks || []).filter(
       (track) =>
-        track.level === level &&
+        track.level === level && !track.duplicateOf &&
         (!query ||
           track.title.toLowerCase().includes(query) ||
           track.type.toLowerCase().includes(query)),
@@ -2195,7 +2197,7 @@
             <span class="answer-item__number" aria-hidden="true">${String(item.number).padStart(2, "0")}</span>
             ${answerEntryHtml(item.text)}
           </li>`).join("")}</ol>
-        <details class="answer-original"><summary>查看教材原文</summary><pre>${escapeHtml(text)}</pre></details>`
+        <details class="answer-original"><summary>查看答案全文</summary><pre>${escapeHtml(text)}</pre></details>`
       : `<pre class="answer-plain">${escapeHtml(text)}</pre>`;
     return items.length;
   }
@@ -2622,7 +2624,7 @@
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator) || window.location.protocol === "file:") return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=34").catch(() => {
+      navigator.serviceWorker.register("./service-worker.js?v=35").catch(() => {
         showToast("离线组件暂未启用，不影响在线使用");
       });
     });

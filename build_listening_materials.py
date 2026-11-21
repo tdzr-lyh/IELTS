@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -49,7 +50,6 @@ TRACK_ANSWER_SPECS = {
     "60-basic-03": ("60-basic", [16], "综合训练：", "Section Three: 字母+数字 组合练习"),
     "60-basic-04": ("60-basic", [16], "\n钱数\n", "综合训练："),
     "60-basic-05": ("60-basic", [16], "Section Three: 字母+数字 组合练习", None),
-    "60-basic-06": ("60-basic", [16], "Section Three: 字母+数字 组合练习", None),
     "60-basic-07": ("60-basic", [17], "地名-Level 1", "地名-Level 2"),
     "60-basic-08": ("60-basic", [17], "地名-Level 2", "Section Five: 日期及年代"),
     "60-basic-09": ("60-basic", [17], "\n年代\n", None),
@@ -59,6 +59,45 @@ TRACK_ANSWER_SPECS = {
     "60-vocabulary-03": ("60-vocabulary", [5, 6], "Answer Key:", None),
     "60-vocabulary-04": ("60-vocabulary", [12], "Answer Key:", None),
     "60-vocabulary-05": ("60-vocabulary", [14, 15], "Answer Key:", None),
+}
+
+# 教材文件名标为 Section 3，实际内容与 Section 1 的录音完全相同。
+TRACK_ALIASES = {"60-basic-06": "60-basic-02"}
+
+# 已发布的任务使用这些编号保存进度，不能由文件排序重新分配。
+TRACK_SOURCE_FILES = {
+    "55-basic-01": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 1.mp3",
+    "55-basic-02": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 2.mp3",
+    "55-basic-03": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 3.mp3",
+    "55-basic-04": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 4.mp3",
+    "55-basic-05": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 5.mp3",
+    "55-basic-06": "5.5分听写/听力基本功训练 5.5音频/Section 1 数字/Level 6.mp3",
+    "55-basic-07": "5.5分听写/听力基本功训练 5.5音频/Section 2 钱数/Level 1.mp3",
+    "55-basic-08": "5.5分听写/听力基本功训练 5.5音频/Section 2 钱数/Level 2.mp3",
+    "55-basic-09": "5.5分听写/听力基本功训练 5.5音频/Section 3 字母+数字 组合练习/邮编.mp3",
+    "55-basic-10": "5.5分听写/听力基本功训练 5.5音频/Section 4 地名/地名.mp3",
+    "55-basic-11": "5.5分听写/听力基本功训练 5.5音频/Section 5 人名/人名.mp3",
+    "55-basic-12": "5.5分听写/听力基本功训练 5.5音频/Section 6 日期及时间/日期.mp3",
+    "55-basic-13": "5.5分听写/听力基本功训练 5.5音频/Section 6 日期及时间/时间.mp3",
+    "55-vocabulary-01": "5.5分听写/听力词汇听写训练 5.5音频/合成词-连写.mp3",
+    "55-vocabulary-02": "5.5分听写/听力词汇听写训练 5.5音频/名词专项训练.mp3",
+    "55-vocabulary-03": "5.5分听写/听力词汇听写训练 5.5音频/容易拼错的词.mp3",
+    "55-vocabulary-04": "5.5分听写/听力词汇听写训练 5.5音频/形容词.mp3",
+    "60-basic-01": "6.0分听写/听力基本功训练 6.0音频/Section 1数字/信用卡号.mp3",
+    "60-basic-02": "6.0分听写/听力基本功训练 6.0音频/Section 1数字/综合训练.mp3",
+    "60-basic-03": "6.0分听写/听力基本功训练 6.0音频/Section 2钱数/综合训练.mp3",
+    "60-basic-04": "6.0分听写/听力基本功训练 6.0音频/Section 2钱数/钱数.mp3",
+    "60-basic-05": "6.0分听写/听力基本功训练 6.0音频/Section 3字母+数字 组合练习/组合练习.mp3",
+    "60-basic-06": "6.0分听写/听力基本功训练 6.0音频/Section 3字母+数字 组合练习/综合训练.mp3",
+    "60-basic-07": "6.0分听写/听力基本功训练 6.0音频/Section 4地名/地名1.mp3",
+    "60-basic-08": "6.0分听写/听力基本功训练 6.0音频/Section 4地名/地名2.mp3",
+    "60-basic-09": "6.0分听写/听力基本功训练 6.0音频/Section 5日期及年代/年代.mp3",
+    "60-basic-10": "6.0分听写/听力基本功训练 6.0音频/Section 5日期及年代/日期2.mp3",
+    "60-vocabulary-01": "6.0分听写/听力词汇听写训练 6.0音频/副词.mp3",
+    "60-vocabulary-02": "6.0分听写/听力词汇听写训练 6.0音频/动词.mp3",
+    "60-vocabulary-03": "6.0分听写/听力词汇听写训练 6.0音频/名词复数训练.mp3",
+    "60-vocabulary-04": "6.0分听写/听力词汇听写训练 6.0音频/带连字符.mp3",
+    "60-vocabulary-05": "6.0分听写/听力词汇听写训练 6.0音频/考点词组.mp3",
 }
 
 SCENE_PDFS = [
@@ -320,13 +359,6 @@ def build_categories() -> tuple[list[dict], list[dict]]:
     return scene_categories, jijing_categories
 
 
-def classify_track(relative: Path) -> tuple[str, str]:
-    text = str(relative)
-    level = "5.5" if "5.5分听写" in text else "6.0"
-    track_type = "basic" if "听力基本功训练" in text else "vocabulary"
-    return level, track_type
-
-
 def track_title(path: Path) -> str:
     pieces = list(path.parts)
     filename = path.stem
@@ -340,6 +372,8 @@ def clean_answer_page(text: str) -> str:
     lines = []
     for raw_line in text.splitlines():
         line = raw_line.strip()
+        if PAGE_ONLY_PATTERN.fullmatch(line):
+            continue
         if not line:
             lines.append("")
             continue
@@ -391,45 +425,90 @@ def build_track_answers() -> dict[str, str]:
         path = DICTATION_PDFS[pdf_key]
         with pdfplumber.open(path) as pdf:
             for track_id, pages, start, end in specs:
-                answers[track_id] = extract_answer_text(pdf, pages, start, end)
+                text = extract_answer_text(pdf, pages, start, end)
+                answers[track_id] = normalize_track_answer(track_id, text)
     return answers
 
 
-def build_tracks() -> list[dict]:
-    OUTPUT_MEDIA.mkdir(parents=True, exist_ok=True)
-    for old_file in OUTPUT_MEDIA.glob("*"):
-        if old_file.is_file():
-            old_file.unlink()
+def normalize_track_answer(track_id: str, text: str) -> str:
+    # Repairs verified against the source page layout and the actual recordings.
+    replacements = {
+        "55-basic-10": [("20、O.16 Bridge Road", "20、No. 16 Bridge Road"), ("24、0 Long Road", "24、40 Long Road")],
+        "55-basic-12": [("12、23th January", "12、23rd January"), ("\n6、13th June", "\n16、13th June")],
+        "55-vocabulary-01": [(" 5 1 、 campsite", " 51、campsite"), ("最后期限，", "最后期限，截止日期"), ("\n截止日期", "")],
+        "55-vocabulary-02": [("摄影师；", "摄影师；照相师"), ("\n照相师", ""), ("紧急情况；", "紧急情况；突发事件"), ("\n突发事件", "")],
+        "55-vocabulary-04": [("古典的；经典的；", "古典的；经典的；传统的"), ("\n传统的", "")],
+        "60-basic-10": [("24 th August", "24th August")],
+        "60-vocabulary-01": [("大约，近", "大约，近似地"), ("\n似地", "")],
+        "60-vocabulary-02": [("（气体，液体等）", "（气体，液体等）漏出"), ("\n漏出", "")],
+    }
+    for old, new in replacements.get(track_id, []):
+        if text.count(old) != 1:
+            raise ValueError(f"{track_id}: verify changed source text {old!r}")
+        text = text.replace(old, new, 1)
 
-    tracks = []
+    if track_id == "55-vocabulary-02":
+        # The printed book lists two pronunciations in item 42. They occupy
+        # separate answer slots in the recording, each followed by a pause.
+        text, count = re.subn(
+            r"42、desert \[[^\]]+\]沙漠[;；]甜点",
+            "42、desert ['dezət]沙漠",
+            text,
+        )
+        if count != 1:
+            raise ValueError(f"{track_id}: verify the desert/dessert entry")
+        text = re.sub(r"(?<!\S)(\d{1,3})、", lambda match: f"{int(match[1]) + (int(match[1]) > 42)}、", text)
+        text += "\n43、dessert [dɪˈzɜːt]甜点"
+
+    # Normalize the PDF's column layout to one answer per line in spoken order.
+    matches = list(re.finditer(r"(?<!\S)(\d{1,3})、\s*", text))
+    if not matches:
+        raise ValueError(f"{track_id}: no numbered answers")
+    rows = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        rows.append((int(match[1]), normalize_spaces(text[match.end():end]).strip()))
+    rows.sort()
+    if [number for number, _ in rows] != list(range(1, len(rows) + 1)) or not all(answer for _, answer in rows):
+        raise ValueError(f"{track_id}: missing, duplicate or empty answer")
+    return "\n".join(f"{number}、{answer}" for number, answer in rows)
+
+
+def build_tracks() -> list[dict]:
     track_answers = build_track_answers()
-    roots = [
-        MATERIAL_ROOT / "5.5分听写",
-        MATERIAL_ROOT / "6.0分听写",
-    ]
-    counters: dict[tuple[str, str], int] = {}
-    for root in roots:
-        for source in sorted(root.rglob("*.mp3")):
-            relative = source.relative_to(MATERIAL_ROOT)
-            level, track_type = classify_track(relative)
-            key = (level, track_type)
-            counters[key] = counters.get(key, 0) + 1
-            safe_level = level.replace(".", "")
-            filename = f"{safe_level}-{track_type}-{counters[key]:02d}.mp3"
-            target = OUTPUT_MEDIA / filename
+    if set(TRACK_SOURCE_FILES) != set(track_answers) | set(TRACK_ALIASES):
+        raise ValueError("Recording IDs and answer IDs differ")
+    tracks = []
+    hashes = {}
+    for track_id, source_file in TRACK_SOURCE_FILES.items():
+        source = MATERIAL_ROOT / source_file
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        duplicate = TRACK_ALIASES.get(track_id)
+        if hashes.get(digest) != duplicate:
+            raise ValueError(f"{track_id}: unexpected duplicate or changed recording; verify the answer pairing")
+        if not duplicate:
+            hashes[digest] = track_id
+        level_code, track_type, _ = track_id.split("-")
+        filename = f"{track_id}.mp3"
+        track = {
+            "id": track_id,
+            "level": "5.5" if level_code == "55" else "6.0",
+            "type": track_type,
+            "title": track_title(Path(TRACK_SOURCE_FILES[duplicate or track_id])),
+            "sourceFile": source_file,
+            "url": f"./media/listening/{filename}",
+            "answerText": track_answers[duplicate or track_id],
+        }
+        if duplicate:
+            track["duplicateOf"] = duplicate
+        tracks.append(track)
+
+    OUTPUT_MEDIA.mkdir(parents=True, exist_ok=True)
+    for track in tracks:
+        source = MATERIAL_ROOT / track["sourceFile"]
+        target = OUTPUT_MEDIA / f"{track['id']}.mp3"
+        if not target.exists() or target.read_bytes() != source.read_bytes():
             shutil.copy2(source, target)
-            track_id = filename.removesuffix(".mp3")
-            tracks.append(
-                {
-                    "id": track_id,
-                    "level": level,
-                    "type": track_type,
-                    "title": track_title(relative),
-                    "sourceFile": str(relative).replace("\\", "/"),
-                    "url": f"./media/listening/{filename}",
-                    "answerText": track_answers.get(track_id, ""),
-                }
-            )
     return tracks
 
 
@@ -449,9 +528,16 @@ def write_data(scene_categories: list[dict], jijing_categories: list[dict], trac
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tracks-only", action="store_true", help="Rebuild dictation without replacing vocabulary")
+    args = parser.parse_args()
     if not MATERIAL_ROOT.exists():
         raise FileNotFoundError(MATERIAL_ROOT)
-    scene_categories, jijing_categories = build_categories()
+    if args.tracks_only:
+        current = json.loads(OUTPUT_DATA.read_text(encoding="utf-8").split(" = ", 1)[1].strip().removesuffix(";"))
+        scene_categories, jijing_categories = current["sceneCategories"], current["jijingCategories"]
+    else:
+        scene_categories, jijing_categories = build_categories()
     tracks = build_tracks()
     write_data(scene_categories, jijing_categories, tracks)
     print(f"Scene categories: {len(scene_categories)}")
