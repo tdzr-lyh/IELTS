@@ -43,6 +43,35 @@
   const jijingWords = flattenCategories(library.jijingCategories || [], "jijing");
   const allWords = [...sceneWords, ...jijingWords];
   const wordMap = new Map(allWords.map((entry) => [entry.id, entry]));
+  const meaningsBySound = new Map();
+  const homophones = new Map();
+  for (const group of [
+    "air heir", "allowed aloud", "ate eight", "bare bear", "be bee", "blew blue",
+    "board bored", "brake break", "buy by bye", "cell sell", "cereal serial",
+    "dear deer", "fair fare", "find fined", "flour flower", "for fore four",
+    "grate great", "groan grown", "hair hare", "heal heel", "hear here",
+    "higher hire", "hole whole", "hour our", "in inn", "knight night", "knot not",
+    "mail male", "meat meet", "medal meddle", "new knew", "none nun", "one won",
+    "pair pare pear", "pause paws", "peace piece", "plain plane", "pole poll",
+    "pour poor pore", "practice practise", "principal principle", "rain reign rein",
+    "read red", "right rite write", "road rode rowed", "role roll", "sail sale",
+    "scene seen", "sea see", "seam seem", "sight site cite", "sole soul",
+    "some sum", "son sun", "stair stare", "stationary stationery", "steal steel",
+    "their there", "threw through", "tide tied", "to too two", "toe tow",
+    "vain vein", "waist waste", "wait weight", "way weigh", "weak week",
+    "wear where", "weather whether", "which witch", "wood would", "your you're",
+  ]) {
+    const words = group.split(" ");
+    for (const word of words) homophones.set(word, words[0]);
+  }
+  for (const entry of allWords) {
+    for (const part of entry.term.split(/[/=]/)) {
+      const key = soundGroup(part);
+      if (!meaningsBySound.has(key)) meaningsBySound.set(key, new Set());
+      const meanings = meaningsBySound.get(key);
+      for (const meaning of meaningKeys(entry.meaning)) meanings.add(meaning);
+    }
+  }
   const trackMap = new Map((library.dictationTracks || []).map((track) => [track.id, track]));
   const orderedTracks = orderTracks(library.dictationTracks || []);
   const totalWords = allWords.length;
@@ -1012,8 +1041,8 @@
   function isPackComplete(pack = state.activePack) {
     if (!pack) return false;
     const wordsDone = pack.wordIds.every((id) => pack.completedWordIds.includes(id));
-    const quizDone = Boolean(pack.quizDone);
-    const spellingDone = Boolean(pack.spellingDone);
+    const quizDone = pack.quizDone || !quizEntriesForPack(pack).length;
+    const spellingDone = pack.spellingDone || !spellingEntriesForPack(pack).length;
     const trackDone = !pack.trackId || Boolean(pack.trackDone);
     return wordsDone && quizDone && spellingDone && trackDone;
   }
@@ -1023,7 +1052,11 @@
     const wordRatio = pack.wordIds.length
       ? pack.wordIds.filter((id) => pack.completedWordIds.includes(id)).length / pack.wordIds.length
       : 1;
-    const parts = [wordRatio, pack.quizDone ? 1 : 0, pack.spellingDone ? 1 : 0];
+    const parts = [
+      wordRatio,
+      pack.quizDone || !quizEntriesForPack(pack).length ? 1 : 0,
+      pack.spellingDone || !spellingEntriesForPack(pack).length ? 1 : 0,
+    ];
     if (pack.trackId) parts.push(pack.trackDone ? 1 : 0);
     const percent = Math.round((parts.reduce((sum, value) => sum + value, 0) / parts.length) * 100);
     return { percent, parts };
@@ -1115,7 +1148,7 @@
     const completedWords = pack.wordIds.filter((id) => pack.completedWordIds.includes(id)).length;
     const wordsDone = completedWords === pack.wordIds.length;
     const track = pack.trackId ? trackMap.get(pack.trackId) : null;
-    const quizCount = Math.min(10, pack.wordIds.filter((id) => wordMap.get(id)?.meaning).length);
+    const quizCount = Math.min(10, quizEntriesForPack(pack).length);
     const spellingCount = Math.min(8, spellingEntriesForPack(pack).length);
     const cards = [];
 
@@ -1160,34 +1193,38 @@
     `);
 
     cards.push(`
-      <section class="mission-step ${pack.quizDone ? "is-complete" : ""}">
-        <span class="mission-step__number">${pack.quizDone ? "✓" : "02"}</span>
+      <section class="mission-step ${pack.quizDone || !quizCount ? "is-complete" : ""}">
+        <span class="mission-step__number">${pack.quizDone || !quizCount ? "✓" : "02"}</span>
         <div>
           <h4>完成听音辨义测试</h4>
           <p>${
             pack.quizDone
               ? `最近得分 ${pack.quizScore}/${pack.quizTotal}，错词已自动收入错词本。`
-              : `从本组抽取 ${quizCount} 题：干扰项优先来自本组词汇和近音词。`
+              : quizCount
+                ? `从本组抽取 ${quizCount} 题，干扰项优先来自本组词汇和近音词。`
+                : "本组没有适合辨义的词条。"
           }</p>
         </div>
-        <button class="primary-button step-action" type="button" data-start-quiz>
+        <button class="primary-button step-action" type="button" data-start-quiz ${quizCount ? "" : "disabled"}>
           ${pack.quizDone ? "再测一次" : "开始测试"}
         </button>
       </section>
     `);
 
     cards.push(`
-      <section class="mission-step ${pack.spellingDone ? "is-complete" : ""}">
-        <span class="mission-step__number">${pack.spellingDone ? "✓" : "03"}</span>
+      <section class="mission-step ${pack.spellingDone || !spellingCount ? "is-complete" : ""}">
+        <span class="mission-step__number">${pack.spellingDone || !spellingCount ? "✓" : "03"}</span>
         <div>
           <h4>完成听音拼写测试</h4>
           <p>${
             pack.spellingDone
               ? `最近拼对 ${pack.spellingScore}/${pack.spellingTotal}，拼错的词已加入错词本。`
-              : `从本组抽取 ${spellingCount} 题：只听英式发音，完整输入听到的单词或词组。`
+              : spellingCount
+                ? `从本组抽取 ${spellingCount} 题，听英式发音并输入完整单词或词组。`
+                : "本组没有适合拼写的词条。"
           }</p>
         </div>
-        <button class="primary-button step-action" type="button" data-start-spelling>
+        <button class="primary-button step-action" type="button" data-start-spelling ${spellingCount ? "" : "disabled"}>
           ${pack.spellingDone ? "再拼一次" : "开始拼写"}
         </button>
       </section>
@@ -1311,7 +1348,7 @@
     const entries = selection.ids.map((id) => wordMap.get(id)).filter(Boolean);
     const track = previewTrackForClaim(route);
     if (pronunciationPlayer) pronunciationPlayer.prepare(entries.slice(0, 5).map((entry) => entry.term), "preview");
-    const quizCount = Math.min(10, entries.filter((entry) => entry.meaning).length);
+    const quizCount = Math.min(10, uniqueMeaningEntries(entries).length);
     const routeCopy = {
       auto: "先场景高频，再机经词汇",
       scene: "只练场景高频",
@@ -1604,11 +1641,37 @@
     pronunciationPlayer.play(word);
   }
 
-  function quizEntriesForPack() {
-    const pack = state.activePack;
-    if (!pack) return [];
-    const valid = pack.wordIds.map((id) => wordMap.get(id)).filter((entry) => entry?.meaning);
-    return shuffle(valid).slice(0, Math.min(10, valid.length));
+  function soundGroup(term) {
+    const key = term.normalize("NFKC").toLowerCase().trim()
+      .replace(/[’‘]/g, "'").replace(/[-\s]+/g, " ");
+    return homophones.get(key) ?? key;
+  }
+
+  function meaningKeys(meaning) {
+    return (meaning || "").normalize("NFKC")
+      .replace(/\([^)]*\)/g, "")
+      .split(/[，,；;、/／。.]/)
+      .map((part) => part.trim().replace(/\s/g, "").replace(/的$/, ""))
+      .filter(Boolean);
+  }
+
+  function isMeaningEntry(entry) {
+    return /\p{Script=Han}/u.test(entry?.meaning || "") && /^[\p{L}][\p{L}'’ -]*$/u.test(entry.term);
+  }
+
+  function uniqueMeaningEntries(entries) {
+    const seen = new Set();
+    return entries.filter((entry) => {
+      if (!isMeaningEntry(entry)) return false;
+      const key = soundGroup(entry.term);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function quizEntriesForPack(pack = state.activePack) {
+    return uniqueMeaningEntries((pack?.wordIds || []).map((id) => wordMap.get(id)));
   }
 
   function pronunciationKey(term) {
@@ -1667,11 +1730,13 @@
   function buildOptions(entry) {
     const pack = state.activePack;
     const sameGroup = entry.group === "scene" ? sceneWords : jijingWords;
+    const sound = soundGroup(entry.term);
+    const acceptedMeanings = new Set(meaningKeys(entry.meaning));
+    for (const key of meaningsBySound.get(sound) || []) acceptedMeanings.add(key);
     const isCandidate = (item) =>
-      item &&
-      item.id !== entry.id &&
-      item.meaning &&
-      item.meaning !== entry.meaning &&
+      isMeaningEntry(item) &&
+      soundGroup(item.term) !== sound &&
+      !meaningKeys(item.meaning).some((key) => acceptedMeanings.has(key)) &&
       item.meaning.length <= 38;
     const currentPack = shuffle(
       (pack?.wordIds || []).map((id) => wordMap.get(id)).filter(isCandidate),
@@ -1689,22 +1754,29 @@
     );
     const candidates = [
       ...similarSound.slice(0, 1),
-      ...currentPack.slice(0, 2),
+      ...currentPack,
       ...similarSound.slice(1),
       ...sameScene,
       ...shuffle(sameGroup.filter(isCandidate)),
       ...shuffle(allWords.filter(isCandidate)),
     ];
     const meanings = [entry.meaning];
+    const usedMeanings = new Set(acceptedMeanings);
+    const usedSounds = new Set([sound]);
     for (const candidate of candidates) {
-      if (!meanings.includes(candidate.meaning)) meanings.push(candidate.meaning);
+      const keys = meaningKeys(candidate.meaning);
+      const candidateSound = soundGroup(candidate.term);
+      if (!keys.length || usedSounds.has(candidateSound) || keys.some((key) => usedMeanings.has(key))) continue;
+      meanings.push(candidate.meaning);
+      usedSounds.add(candidateSound);
+      for (const key of keys) usedMeanings.add(key);
       if (meanings.length === 4) break;
     }
     return shuffle(meanings);
   }
 
   function openQuiz() {
-    const entries = quizEntriesForPack();
+    const entries = shuffle(quizEntriesForPack()).slice(0, 10);
     if (!entries.length) {
       showToast("本组没有足够的释义内容可供测试");
       return;
@@ -2624,7 +2696,7 @@
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator) || window.location.protocol === "file:") return;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=35").catch(() => {
+      navigator.serviceWorker.register("./service-worker.js?v=36").catch(() => {
         showToast("离线组件暂未启用，不影响在线使用");
       });
     });

@@ -9,6 +9,9 @@ from pathlib import Path
 
 import pdfplumber
 from docx import Document
+from pdfplumber.utils import extract_text
+
+from vocabulary_corrections import correct_vocabulary_entry
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -267,7 +270,7 @@ def dedupe(entries: list[dict[str, str]]) -> list[dict[str, str]]:
     result: list[dict[str, str]] = []
     seen: set[str] = set()
     for item in entries:
-        key = re.sub(r"[^a-z0-9]+", "", item["term"].lower())
+        key = re.sub(r"[^a-z0-9]+", "", item.get("_original_term", item["term"]).lower())
         if len(key) < 2 or key in seen:
             continue
         seen.add(key)
@@ -275,18 +278,58 @@ def dedupe(entries: list[dict[str, str]]) -> list[dict[str, str]]:
     return result
 
 
+def add_vocabulary_row(
+    entries: list[dict[str, str]], raw: str, title: str, group: str, columns: list[str] | None = None
+) -> None:
+    parsed = split_english_chinese(raw)
+    if not parsed:
+        return
+    entry = make_entry(*parsed, title, group)
+    if columns:
+        separated = [item for column in columns if (item := split_english_chinese(column))]
+        # Keep the same saved ID and position. Prefer the term the old importer
+        # retained, then a usable pair if that importer joined the two columns.
+        pair = next((pair for pair in separated if pair[0] == parsed[0]), None)
+        if pair is None:
+            pair = next((pair for pair in separated if pair[1]), None)
+        if pair:
+            entry["_original_term"] = entry["term"]
+            entry["term"], entry["meaning"] = pair
+        elif entry["meaning"]:
+            entry["meaning"] = ""
+    elif any(CHINESE_PATTERN.search(match[0]) for match in PHONETIC_PATTERN.finditer(raw)):
+        # A slash match across the English/Chinese boundary is not phonetics.
+        # Keep the old term for its saved ID, and require a reviewed pairing.
+        entry["meaning"] = ""
+    entries.append(entry)
+
+
+def reviewed_entries(entries: list[dict[str, str]]) -> list[dict[str, str]]:
+    result = dedupe(entries)
+    for entry in result:
+        entry.pop("_original_term", None)
+        correct_vocabulary_entry(entry)
+    return result
+
+
 def extract_pdf_entries(path: Path, title: str, group: str) -> list[dict[str, str]]:
     entries: list[dict[str, str]] = []
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
+            if title.startswith(("Chapter 14 ·", "Chapter 15 ·")):
+                # Chapter 15's right column begins just left of centre on page 3.
+                boundary = page.width / 2 - 12
+                for line in page.extract_text_lines():
+                    left = [char for char in line["chars"] if char["x0"] < boundary]
+                    right = [char for char in line["chars"] if char["x0"] >= boundary]
+                    add_vocabulary_row(
+                        entries, line["text"], title, group, [extract_text(left), extract_text(right)]
+                    )
+                continue
             text = page.extract_text() or ""
             for raw in text.splitlines():
-                parsed = split_english_chinese(raw)
-                if not parsed:
-                    continue
-                term, meaning = parsed
-                entries.append(make_entry(term, meaning, title, group))
-    return dedupe(entries)
+                add_vocabulary_row(entries, raw, title, group)
+    return reviewed_entries(entries)
 
 
 def docx_chunks(path: Path) -> list[str]:
@@ -302,12 +345,9 @@ def extract_docx_entries(path: Path, title: str) -> list[dict[str, str]]:
     entries: list[dict[str, str]] = []
     for chunk in docx_chunks(path):
         for raw in chunk.splitlines():
-            parsed = split_english_chinese(raw)
-            if not parsed:
-                continue
-            term, meaning = parsed
-            entries.append(make_entry(term, meaning, title, "jijing"))
-    return dedupe(entries)
+            columns = re.split(r"\t+| {3,}", raw.strip(), maxsplit=1) if title.startswith("Chapter 12 ·") else []
+            add_vocabulary_row(entries, raw, title, "jijing", columns if len(columns) == 2 else None)
+    return reviewed_entries(entries)
 
 
 def category_title(path: Path) -> str:
@@ -529,16 +569,19 @@ def write_data(scene_categories: list[dict], jijing_categories: list[dict], trac
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tracks-only", action="store_true", help="Rebuild dictation without replacing vocabulary")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--tracks-only", action="store_true", help="Rebuild dictation without replacing vocabulary")
+    mode.add_argument("--vocabulary-only", action="store_true", help="Rebuild vocabulary without replacing dictation")
     args = parser.parse_args()
     if not MATERIAL_ROOT.exists():
         raise FileNotFoundError(MATERIAL_ROOT)
-    if args.tracks_only:
+    if args.tracks_only or args.vocabulary_only:
         current = json.loads(OUTPUT_DATA.read_text(encoding="utf-8").split(" = ", 1)[1].strip().removesuffix(";"))
+    if args.tracks_only:
         scene_categories, jijing_categories = current["sceneCategories"], current["jijingCategories"]
     else:
         scene_categories, jijing_categories = build_categories()
-    tracks = build_tracks()
+    tracks = current["dictationTracks"] if args.vocabulary_only else build_tracks()
     write_data(scene_categories, jijing_categories, tracks)
     print(f"Scene categories: {len(scene_categories)}")
     print(f"Scene entries: {sum(len(item['entries']) for item in scene_categories)}")
