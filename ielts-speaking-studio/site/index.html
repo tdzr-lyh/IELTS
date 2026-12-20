@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fcf9f2">
+  <title>开口说 · 雅思口语练习</title>
+  <link rel="preload" href="title.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+  <script defer src="fix-webm-duration.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <nav class="wrap">
+      <button class="brand" data-go="home" aria-label="开口说首页">
+        <span class="logo"><svg class="icon"><use href="icons.svg#mic"/></svg></span>
+        <span>开口说<small>IELTS SPEAKING LAB</small></span>
+      </button>
+      <button class="nav" data-go="history"><svg class="icon"><use href="icons.svg#history"/></svg>练习历史</button>
+      <button class="nav" data-go="progress"><svg class="icon"><use href="icons.svg#chart-no-axes-column"/></svg>我的学习</button>
+    </nav>
+  </header>
+  <main class="wrap" id="app"></main>
+  <dialog aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <template id="home">
+    <section class="hero">
+      <div class="intro">
+        <div class="season">2026 年 9–12 月题库</div>
+        <h1>先听题<span>，</span>再<em>开口</em>。<br>说完<span>，</span>看范例。</h1>
+        <p>先听英文提问，录下自己的回答。<br>对照双语范例，找到下一次可以练得更好的地方。</p>
+        <div class="facts"><span><b>3</b> 个部分</span><span><b>108</b> 个话题</span><span><b>662</b> 道题目</span></div>
+      </div>
+      <img src="microphone.png" width="1536" height="1024" alt="" fetchpriority="high">
+    </section>
+    <div class="divide">选择练习方式</div>
+    <section class="modes">
+      <article class="card mode">
+        <div class="modeTitle">
+          <span class="stamp"><svg class="icon"><use href="icons.svg#layers"/></svg></span>
+          <h2>单项练习</h2><small>SINGLE PART</small>
+        </div>
+        <p>选一个部分，随机抽题或自选话题，逐题练习和复盘。</p>
+        <div class="parts" role="group" aria-label="选择练习部分">
+          <button data-part="1" aria-pressed="true">Part 1 <span>日常问答</span></button>
+          <button data-part="2" aria-pressed="false">Part 2 <span>个人陈述</span></button>
+          <button data-part="3" aria-pressed="false">Part 3 <span>深入讨论</span></button>
+        </div>
+        <button class="primary" data-go="choose"><svg class="icon"><use href="icons.svg#shuffle"/></svg>开始单项练习</button>
+      </article>
+      <article class="card mode mock">
+        <div class="modeTitle">
+          <span class="stamp"><svg class="icon"><use href="icons.svg#timer"/></svg></span>
+          <h2>全真模考</h2><small>FULL MOCK</small>
+        </div>
+        <p>按顺序限时作答，含 1 分钟准备，考后统一复盘。</p>
+        <div class="timeline"><span>Part 1<small>5 分钟</small></span><svg class="icon"><use href="icons.svg#chevron-right"/></svg><span>Part 2<small>1 + 2 分钟</small></span><svg class="icon"><use href="icons.svg#chevron-right"/></svg><span>Part 3<small>5 分钟</small></span></div>
+        <button class="primary dark" data-go="mock"><svg class="icon fill"><use href="icons.svg#play"/></svg>开始全真模考</button>
+      </article>
+    </section>
+  </template>
+</body>
+</html>

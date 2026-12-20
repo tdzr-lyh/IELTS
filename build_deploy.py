@@ -62,6 +62,9 @@ def main() -> None:
         source = ROOT / relative
         shutil.copytree(source, DIST / relative)
 
+    speaking = ROOT / "ielts-speaking-studio" / "site"
+    shutil.copytree(speaking, DIST / "speaking", ignore=shutil.ignore_patterns("*.pdf"))
+
     supabase_url = os.environ.get("SUPABASE_URL", "").strip()
     supabase_anon_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
     if supabase_url and supabase_anon_key:

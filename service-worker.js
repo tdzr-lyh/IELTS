@@ -46,6 +46,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+  // The speaking site has its own entry point and model cache.
+  if (url.href.startsWith(new URL("speaking/", self.registration.scope).href)) return;
 
   if (url.origin === self.location.origin && isAudioRequest(event.request, url)) {
     // 音频绕过 Service Worker，让手机浏览器直接向 GitHub CDN 发起原生 Range 请求。

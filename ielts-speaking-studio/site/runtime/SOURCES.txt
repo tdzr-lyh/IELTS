@@ -1,0 +1,13 @@
+Browser transcription dependencies
+
+Transformers.js 3.8.1 (Apache-2.0, license-transformers.txt)
+https://github.com/huggingface/transformers.js/tree/3.8.1
+https://www.npmjs.com/package/@huggingface/transformers/v/3.8.1
+
+ONNX Runtime Web 1.22.0-dev.20250409-89f8206ba4 (MIT, license-ort.txt)
+https://www.npmjs.com/package/onnxruntime-web/v/1.22.0-dev.20250409-89f8206ba4
+
+OpenAI Whisper Tiny English (MIT, license-whisper.txt)
+https://github.com/openai/whisper
+Quantized ONNX model and configuration from Xenova/whisper-tiny.en
+https://huggingface.co/Xenova/whisper-tiny.en/tree/79fb389fc764e7c395bd330e9531d9d32ada7049
